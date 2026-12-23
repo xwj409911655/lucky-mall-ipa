@@ -1,0 +1,86 @@
+name: build-ios
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner
+        run: |
+          sw_vers
+          xcodebuild -version
+
+      - name: Fetch sources
+        run: |
+          set -e
+          B=https://raw.githubusercontent.com/xwj409911655/lucky-mall-ios/main
+          mkdir -p Sources
+          curl -fsSL $B/project.yml -o project.yml
+          curl -fsSL $B/Sources/Net.swift -o Sources/Net.swift
+          curl -fsSL $B/Sources/App.swift -o Sources/App.swift
+          ls -la Sources project.yml
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          ls -la
+
+      - name: Build for device (no signing)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LuckyMall.xcodeproj \
+            -scheme LuckyMall \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -200
+
+      - name: Pack unsigned ipa
+        continue-on-error: true
+        run: |
+          set -e
+          APP=$(find dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP"
+          if [ -z "$APP" ]; then echo "没有 .app" | tee -a build.log; exit 1; fi
+          rm -rf Payload LuckyMall-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          codesign --remove-signature "Payload/$(basename "$APP")" 2>/dev/null || true
+          zip -qry LuckyMall-unsigned.ipa Payload
+          ls -lh LuckyMall-unsigned.ipa
+
+      - name: Publish build log
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-log
+          name: 构建日志
+          files: build.log
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish ipa
+        if: hashFiles('LuckyMall-unsigned.ipa') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: 幸运星抢兑 iOS 未签名版 v1.0
+          body: 未签名 ipa，Sideloadly / AltStore / 爱思助手 自签安装。
+          files: LuckyMall-unsigned.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -24,9 +24,10 @@ jobs:
           curl -fsSL $B/project.yml -o project.yml
           curl -fsSL $B/Sources/Net.swift -o Sources/Net.swift
           curl -fsSL $B/Sources/App.swift -o Sources/App.swift
-          # UIViewController 在 iOS18 SDK 已有 tab 属性，重命名避免 override 冲突
-          sed -i.bak 's/\btab\b/tabIndex/g' Sources/App.swift
-          grep -n tabIndex Sources/App.swift || true
+          # iOS18 SDK 的 UIViewController 已有 tab 属性，改名为 tabIndex 避免 override 冲突
+          perl -pi -e 's/\btab\b/tabIndex/g' Sources/App.swift
+          rm -f Sources/*.bak
+          grep -n "tabIndex" Sources/App.swift
           ls -la Sources project.yml
 
       - name: Install xcodegen
@@ -60,12 +61,14 @@ jobs:
           APP=$(find dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           echo "APP=$APP"
           if [ -z "$APP" ]; then echo "没有 .app" | tee -a build.log; exit 1; fi
+          if [ ! -f "$APP/LuckyMall" ]; then echo "没有可执行文件" | tee -a build.log; exit 1; fi
           rm -rf Payload LuckyMall-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
           codesign --remove-signature "Payload/$(basename "$APP")" 2>/dev/null || true
           zip -qry LuckyMall-unsigned.ipa Payload
           ls -lh LuckyMall-unsigned.ipa
+          unzip -l LuckyMall-unsigned.ipa
 
       - name: Clean old releases
         if: always()

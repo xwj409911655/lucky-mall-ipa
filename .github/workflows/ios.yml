@@ -24,6 +24,9 @@ jobs:
           curl -fsSL $B/project.yml -o project.yml
           curl -fsSL $B/Sources/Net.swift -o Sources/Net.swift
           curl -fsSL $B/Sources/App.swift -o Sources/App.swift
+          # UIViewController 在 iOS18 SDK 已有 tab 属性，重命名避免 override 冲突
+          sed -i.bak 's/\btab\b/tabIndex/g' Sources/App.swift
+          grep -n tabIndex Sources/App.swift || true
           ls -la Sources project.yml
 
       - name: Install xcodegen

@@ -10,87 +10,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
-      - name: Show runner
-        run: |
-          sw_vers
-          xcodebuild -version
-
-      - name: Fetch sources
-        run: |
-          set -e
-          B=https://raw.githubusercontent.com/xwj409911655/lucky-mall-ios/main
-          mkdir -p Sources
-          curl -fsSL $B/project.yml -o project.yml
-          curl -fsSL $B/Sources/Net.swift -o Sources/Net.swift
-          curl -fsSL $B/Sources/App.swift -o Sources/App.swift
-          perl -pi -e 's/\btab\b/tabIndex/g' Sources/App.swift
-          perl -pi -e 's/rootViewController: MallViewController\(\)/rootViewController: AccountListViewController()/' Sources/App.swift
-          rm -f Sources/*.bak
-          grep -q "AccountListViewController" Sources/App.swift || { echo "FAIL: 根控制器未替换"; exit 1; }
-
-      - name: Patch accounts
-        run: |
-          set -e
-          perl -0pi -e 's/(\n\s*func remove\(at i: Int\))/\n    func select(_ i: Int) {\n        guard i >= 0, i < accounts.count else { return }\n        selected = i\n        persist()\n    }\n$1/' Sources/Accounts.swift
-          perl -0pi -e 's/store\.selected = i\s*\n\s*store\.persist\(\)/store.select(i)/g' Sources/Accounts.swift
-          perl -0pi -e 's/style: \.cancel, completion: nil\)\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
-          perl -0pi -e 's/title = "[^"]*兑换商城"/title = "兑换商城"/' Sources/Accounts.swift
-          perl -0pi -e 's/navigationItem\.rightBarButtonItem = UIBarButtonItem\(customView: balance\)/balance.textAlignment = .right\n        balance.adjustsFontSizeToFitWidth = true\n        balance.minimumScaleFactor = 0.6\n        balance.frame = CGRect(x: 0, y: 0, width: 132, height: 28)\n        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: balance)/' Sources/Accounts.swift
-          grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select"; exit 1; }
-          grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: select call"; exit 1; }
-          grep -q "width: 132" Sources/Accounts.swift || { echo "PATCH FAILED: balance width"; exit 1; }
-          grep -q 'title = "兑换商城"' Sources/Accounts.swift || { echo "PATCH FAILED: title"; exit 1; }
-          echo "patch ok"
-
-      - name: Install xcodegen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        run: |
-          xcodegen generate
-
-      - name: Build for device (no signing)
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project LuckyMall.xcodeproj \
-            -scheme LuckyMall \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath dd \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | tail -300
-
-      - name: Pack unsigned ipa
-        run: |
-          set -e
-          APP=$(find dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
-          if [ -z "$APP" ]; then echo "没有 .app" | tee -a build.log; exit 1; fi
-          if [ ! -f "$APP/LuckyMall" ]; then echo "没有可执行文件" | tee -a build.log; exit 1; fi
-          rm -rf Payload LuckyMall-unsigned.ipa
-          mkdir -p Payload
-          cp -R "$APP" Payload/
-          codesign --remove-signature "Payload/$(basename "$APP")" 2>/dev/null || true
-          zip -qry LuckyMall-unsigned.ipa Payload
-          ls -lh LuckyMall-unsigned.ipa
-
-      - name: Publish log
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release delete build-log --yes --cleanup-tag || true
-          gh release create build-log build.log --title "构建日志" --notes "x" || true
-
-      - name: Publish ipa
+      - name: Build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release delete v1.2 --yes --cleanup-tag || true
-          gh release create v1.2 LuckyMall-unsigned.ipa --title "幸运星抢兑 iOS v1.2（账号管理）" --notes "新增账号按钮 + 自动识别昵称/手机号 + 更新/复制/删除 CK；修复右上角幸运星余额显示不全。"
+          curl -fsSL --retry 3 --max-time 90 https://aka.doubaocdn.com/s/cJYPzQ6XOy -o build.sh
+          bash build.sh

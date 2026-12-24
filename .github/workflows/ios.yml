@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: macos-15
@@ -27,7 +30,7 @@ jobs:
           perl -pi -e 's/\btab\b/tabIndex/g' Sources/App.swift
           perl -pi -e 's/rootViewController: MallViewController\(\)/rootViewController: AccountListViewController()/' Sources/App.swift
           rm -f Sources/*.bak
-          grep -n "AccountListViewController" Sources/App.swift
+          grep -q "AccountListViewController" Sources/App.swift || { echo "FAIL: 根控制器未替换"; exit 1; }
           ls -la Sources project.yml
 
       - name: Patch accounts
@@ -36,8 +39,10 @@ jobs:
           perl -0pi -e 's/(\n\s*func remove\(at i: Int\))/\n    func select(_ i: Int) {\n        guard i >= 0, i < accounts.count else { return }\n        selected = i\n        persist()\n    }\n$1/' Sources/Accounts.swift
           perl -0pi -e 's/store\.selected = i\s*\n\s*store\.persist\(\)/store.select(i)/g' Sources/Accounts.swift
           perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
-          grep -c "func select(_ i: Int)" Sources/Accounts.swift
-          grep -c "store.select(i)" Sources/Accounts.swift
+          grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select 未插入"; exit 1; }
+          grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: 选中未改写"; exit 1; }
+          if grep -q "completion: nil)" Sources/Accounts.swift; then echo "PATCH FAILED: completion 残留"; exit 1; fi
+          echo "patch ok"; grep -n "func select(_ i: Int)" Sources/Accounts.swift
 
       - name: Install xcodegen
         run: brew install xcodegen

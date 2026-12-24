@@ -34,11 +34,14 @@ jobs:
           set -e
           perl -0pi -e 's/(\n\s*func remove\(at i: Int\))/\n    func select(_ i: Int) {\n        guard i >= 0, i < accounts.count else { return }\n        selected = i\n        persist()\n    }\n$1/' Sources/Accounts.swift
           perl -0pi -e 's/store\.selected = i\s*\n\s*store\.persist\(\)/store.select(i)/g' Sources/Accounts.swift
-          perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
+          # UIAlertAction 没有带 completion 的初始化器：, completion: nil)) -> ) { _ in })
+          perl -0pi -e 's/style: \.cancel, completion: nil\)\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
+          peri() { true; }
           perl -0pi -e 's/title = "幸运星 · 兑换商城"/title = "兑换商城"/' Sources/Accounts.swift
           perl -0pi -e 's/navigationItem\.rightBarButtonItem = UIBarButtonItem\(customView: balance\)/balance.textAlignment = .right\n        balance.adjustsFontSizeToFitWidth = true\n        balance.minimumScaleFactor = 0.6\n        balance.frame = CGRect(x: 0, y: 0, width: 132, height: 28)\n        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: balance)/' Sources/Accounts.swift
           grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select 未插入"; exit 1; }
           grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: 选中未改写"; exit 1; }
+          if grep -q "style: .cancel, completion: nil" Sources/Accounts.swift; then echo "PATCH FAILED: cancel 初始化器残留"; exit 1; fi
           grep -q "width: 132" Sources/Accounts.swift || { echo "PATCH FAILED: 余额宽度未设置"; exit 1; }
           echo "patch ok"
 

@@ -15,5 +15,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          curl -fsSL --retry 3 --max-time 90 https://aka.doubaocdn.com/s/Y8OVMuPrBb -o build.sh
+          curl -fsSL --retry 3 --max-time 90 https://aka.doubaocdn.com/s/DJCzypul8V -o build.sh
           bash build.sh

@@ -24,13 +24,20 @@ jobs:
           curl -fsSL $B/project.yml -o project.yml
           curl -fsSL $B/Sources/Net.swift -o Sources/Net.swift
           curl -fsSL $B/Sources/App.swift -o Sources/App.swift
-          # iOS18 SDK 的 UIViewController 已有 tab 属性，改名为 tabIndex 避免 override 冲突
           perl -pi -e 's/\btab\b/tabIndex/g' Sources/App.swift
-          # 根控制器改为新的账号列表页（Accounts.swift 里实现）
           perl -pi -e 's/rootViewController: MallViewController\(\)/rootViewController: AccountListViewController()/' Sources/App.swift
           rm -f Sources/*.bak
           grep -n "AccountListViewController" Sources/App.swift
           ls -la Sources project.yml
+
+      - name: Patch accounts
+        run: |
+          set -e
+          perl -0pi -e 's/(\n\s*func remove\(at i: Int\))/\n    func select(_ i: Int) {\n        guard i >= 0, i < accounts.count else { return }\n        selected = i\n        persist()\n    }\n$1/' Sources/Accounts.swift
+          perl -0pi -e 's/store\.selected = i\s*\n\s*store\.persist\(\)/store.select(i)/g' Sources/Accounts.swift
+          perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
+          grep -c "func select(_ i: Int)" Sources/Accounts.swift
+          grep -c "store.select(i)" Sources/Accounts.swift
 
       - name: Install xcodegen
         run: brew install xcodegen
@@ -54,7 +61,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | tail -200
+            build 2>&1 | tee build.log | tail -300
 
       - name: Pack unsigned ipa
         continue-on-error: true
@@ -78,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete build-log --yes --cleanup-tag || true
-          gh release delete v1.0 --yes --cleanup-tag || true
+          gh release delete v1.1 --yes --cleanup-tag || true
 
       - name: Publish build log
         if: always()
@@ -94,9 +101,9 @@ jobs:
         if: hashFiles('LuckyMall-unsigned.ipa') != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0
-          name: 幸运星抢兑 iOS 未签名版 v1.0
-          body: 账号管理版：新增账号按钮 + 自动识别昵称/手机号 + 更新/复制/删除 CK。
+          tag_name: v1.1
+          name: 幸运星抢兑 iOS 未签名版 v1.1（账号管理）
+          body: 新增账号按钮 + 弹窗粘贴 CK + 自动识别昵称/手机号，点账号可更新/复制/删除 CK。
           files: LuckyMall-unsigned.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

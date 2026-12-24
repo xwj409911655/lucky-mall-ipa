@@ -41,8 +41,8 @@ jobs:
           perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
           grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select 未插入"; exit 1; }
           grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: 选中未改写"; exit 1; }
-          if grep -q "completion: nil)" Sources/Accounts.swift; then echo "PATCH FAILED: completion 残留"; exit 1; fi
-          echo "patch ok"; grep -n "func select(_ i: Int)" Sources/Accounts.swift
+          if grep -q "style: .cancel, completion: nil" Sources/Accounts.swift; then echo "PATCH FAILED: cancel 初始化器残留"; exit 1; fi
+          echo "patch ok"
 
       - name: Install xcodegen
         run: brew install xcodegen

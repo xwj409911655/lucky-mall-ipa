@@ -35,8 +35,12 @@ jobs:
           perl -0pi -e 's/(\n\s*func remove\(at i: Int\))/\n    func select(_ i: Int) {\n        guard i >= 0, i < accounts.count else { return }\n        selected = i\n        persist()\n    }\n$1/' Sources/Accounts.swift
           perl -0pi -e 's/store\.selected = i\s*\n\s*store\.persist\(\)/store.select(i)/g' Sources/Accounts.swift
           perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
+          # 右上角余额显示不全：缩短标题、给余额固定宽度并自动缩字
+          perl -0pi -e 's/title = "幸运星 · 兑换商城"/title = "兑换商城"/' Sources/Accounts.swift
+          perl -0pi -e 's/navigationItem\.rightBarButtonItem = UIBarButtonItem\(customView: balance\)/balance.textAlignment = .right\n        balance.adjustsFontSizeToFitWidth = true\n        balance.minimumScaleFactor = 0.6\n        balance.frame = CGRect(x: 0, y: 0, width: 132, height: 28)\n        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: balance)/' Sources/Accounts.swift
           grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select 未插入"; exit 1; }
           grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: 选中未改写"; exit 1; }
+          grep -q "width: 132" Sources/Accounts.swift || { echo "PATCH FAILED: 余额宽度未设置"; exit 1; }
           echo "patch ok"
 
       - name: Install xcodegen
@@ -101,8 +105,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1
-          name: 幸运星抢兑 iOS 未签名版 v1.1（账号管理）
-          body: 新增账号按钮 + 弹窗粘贴 CK + 自动识别昵称/手机号，点账号可更新/复制/删除 CK。
+          name: 幸运星抢兑 iOS 未签名版 v1.1（账号管理 + 余额显示修复）
+          body: 新增账号按钮 + 自动识别昵称/手机号；修复右上角幸运星余额显示不全。
           files: LuckyMall-unsigned.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

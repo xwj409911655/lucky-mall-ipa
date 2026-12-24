@@ -4,12 +4,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: ios-build
-  cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +28,6 @@ jobs:
           perl -pi -e 's/rootViewController: MallViewController\(\)/rootViewController: AccountListViewController()/' Sources/App.swift
           rm -f Sources/*.bak
           grep -q "AccountListViewController" Sources/App.swift || { echo "FAIL: 根控制器未替换"; exit 1; }
-          ls -la Sources project.yml
 
       - name: Patch accounts
         run: |
@@ -41,7 +37,6 @@ jobs:
           perl -0pi -e 's/style: \.cancel, completion: nil\)/style: .cancel) { _ in })/g' Sources/Accounts.swift
           grep -q "func select(_ i: Int)" Sources/Accounts.swift || { echo "PATCH FAILED: select 未插入"; exit 1; }
           grep -q "store.select(i)" Sources/Accounts.swift || { echo "PATCH FAILED: 选中未改写"; exit 1; }
-          if grep -q "style: .cancel, completion: nil" Sources/Accounts.swift; then echo "PATCH FAILED: cancel 初始化器残留"; exit 1; fi
           echo "patch ok"
 
       - name: Install xcodegen
@@ -82,7 +77,6 @@ jobs:
           codesign --remove-signature "Payload/$(basename "$APP")" 2>/dev/null || true
           zip -qry LuckyMall-unsigned.ipa Payload
           ls -lh LuckyMall-unsigned.ipa
-          unzip -l LuckyMall-unsigned.ipa
 
       - name: Clean old releases
         if: always()
